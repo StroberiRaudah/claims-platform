@@ -119,3 +119,9 @@ the test setup is ready for B7.
 **Accepted:** pending my review
 **AI suggested:** Kafka guarantees "at least once" delivery: after a crash or rebalance, an event can come again. The handler now records each EventId in a ProcessedEvents table (EventId is the primary key, new migration AddProcessedEvents). It skips an event it has already seen. The notifications and the ProcessedEvent row are saved in one SaveChanges, so both happen or neither. If two copies arrive at the same moment, the primary key rejects the second insert and the handler treats it as already done. Same idea as ClientId in SafeShift.
 **Tests:** 3 new handler tests (real Postgres): the same event twice gives 1 notification and the second call returns "skipped"; three copies handled at the same time give one set of notifications; two different events for one claim are both handled. 102 tests pass.
+
+## 02:22 · A1 Angular app + design
+**Asked:** (Same run as K1.)
+**Accepted:** pending my review
+**AI suggested:** Angular 22 (standalone components, zoneless, signals, Vitest) in web/. Design tokens in styles.scss: navy #0b1f3a, white cards on #f4f5f7, soft shadow, 16px radius, pill buttons, and colours reserved for statuses. The Inter font is installed from npm (@fontsource-variable/inter) instead of Google Fonts, so the app makes no external calls. A sticky, slightly translucent top bar with a plain "Claims" wordmark (no company name). API base URL in one file (api-url.ts).
+**Tests:** ng test: 1 passed (the shell renders). ng build succeeds. dotnet test not re-run: no backend change since K4 (102 passed).
