@@ -185,6 +185,38 @@ namespace Claims.Api.Data.Migrations
                     b.ToTable("InfoRequests");
                 });
 
+            modelBuilder.Entity("Claims.Api.Domain.Notification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClaimId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClaimId");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.ToTable("Notifications");
+                });
+
             modelBuilder.Entity("Claims.Api.Domain.Policy", b =>
                 {
                     b.Property<Guid>("Id")
@@ -329,6 +361,25 @@ namespace Claims.Api.Data.Migrations
                     b.Navigation("Claim");
 
                     b.Navigation("RequestedBy");
+                });
+
+            modelBuilder.Entity("Claims.Api.Domain.Notification", b =>
+                {
+                    b.HasOne("Claims.Api.Domain.Claim", "Claim")
+                        .WithMany()
+                        .HasForeignKey("ClaimId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Claims.Api.Domain.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Claim");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Claims.Api.Domain.Policy", b =>

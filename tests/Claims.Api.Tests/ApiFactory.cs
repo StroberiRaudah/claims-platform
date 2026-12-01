@@ -31,8 +31,6 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     Task IAsyncLifetime.DisposeAsync() => database.DisposeAsync().AsTask();
 
-    public FakeEventPublisher Events { get; } = new();
-
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:Claims", database.GetConnectionString());
@@ -40,7 +38,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IEventPublisher>();
-            services.AddSingleton<IEventPublisher>(Events);
+            services.AddSingleton<IEventPublisher, InProcessEventPublisher>();
         });
     }
 

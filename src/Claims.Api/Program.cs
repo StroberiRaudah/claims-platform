@@ -49,6 +49,11 @@ builder.Services.AddCors(options =>
 
 builder.Services.Configure<KafkaOptions>(builder.Configuration.GetSection("Kafka"));
 builder.Services.AddSingleton<IEventPublisher, KafkaEventPublisher>();
+builder.Services.AddScoped<ClaimEventHandler>();
+if (builder.Configuration.GetValue("Kafka:ConsumerEnabled", true))
+{
+    builder.Services.AddHostedService<ClaimEventsConsumer>();
+}
 builder.Services.AddScoped<ClaimService>();
 builder.Services.AddScoped<ClaimQueries>();
 builder.Services.AddScoped<DashboardQueries>();

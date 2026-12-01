@@ -10,6 +10,7 @@ public class ClaimsDbContext(DbContextOptions<ClaimsDbContext> options) : DbCont
     public DbSet<Claim> Claims => Set<Claim>();
     public DbSet<InfoRequest> InfoRequests => Set<InfoRequest>();
     public DbSet<ClaimStatusChange> ClaimStatusChanges => Set<ClaimStatusChange>();
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -66,6 +67,14 @@ public class ClaimsDbContext(DbContextOptions<ClaimsDbContext> options) : DbCont
         {
             change.Property(s => s.Note).HasMaxLength(1000);
             change.HasOne(s => s.Actor).WithMany().HasForeignKey(s => s.ActorId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Notification>(notification =>
+        {
+            notification.Property(n => n.Message).HasMaxLength(300);
+            notification.HasOne(n => n.User).WithMany().HasForeignKey(n => n.UserId).OnDelete(DeleteBehavior.Restrict);
+            notification.HasOne(n => n.Claim).WithMany().HasForeignKey(n => n.ClaimId).OnDelete(DeleteBehavior.Cascade);
+            notification.HasIndex(n => new { n.UserId, n.CreatedAt });
         });
     }
 }
