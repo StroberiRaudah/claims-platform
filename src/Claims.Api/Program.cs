@@ -48,6 +48,7 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddScoped<ClaimService>();
 builder.Services.AddScoped<ClaimQueries>();
+builder.Services.AddScoped<DashboardQueries>();
 
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddProblemDetails();
