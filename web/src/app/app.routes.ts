@@ -8,6 +8,11 @@ export const routes: Routes = [
     loadComponent: () => import('./login/login.page').then((m) => m.LoginPage),
   },
   {
+    path: 'claims/new',
+    canActivate: [roleGuard('Claimant')],
+    loadComponent: () => import('./claimant/report-claim.page').then((m) => m.ReportClaimPage),
+  },
+  {
     path: 'claims',
     canActivate: [roleGuard('Claimant')],
     loadComponent: () => import('./claimant/my-claims.page').then((m) => m.MyClaimsPage),
