@@ -110,6 +110,7 @@ sequenceDiagram
 - JSON, enums as strings, money as a number plus `currency`.
 - Errors use ProblemDetails: 400 validation, 401/403 auth, 404 not found (including another claimant's claim), 409 invalid status change.
 - JWT in the `Authorization: Bearer` header carries the user id and role. Claimants can only ever read their own claims.
+- Login is limited to 5 failed attempts per email + IP per minute, then returns **429**. Only failures count, and a successful login clears the count. Keying on email + IP means an attacker can't lock out a real user from elsewhere, and an office sharing one IP isn't blocked as a whole. Counts are kept in memory (single instance); production would use Redis or an API gateway.
 
 Main endpoints: `POST /api/auth/login` · `GET /api/auth/me` · `POST /api/claims` · `GET /api/claims/mine` · `GET /api/claims/{id}` · `POST /api/claims/{id}/respond` · `GET /api/claims?status=&type=&assigned=` · `POST /api/claims/{id}/assign` · `/request-info` · `/reserve` · `/settle` · `/reject` · `GET /api/dashboard/workload` · `GET /api/dashboard/exposure` · `GET /api/notifications/mine`
 
