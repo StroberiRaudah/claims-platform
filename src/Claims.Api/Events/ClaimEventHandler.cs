@@ -1,15 +1,21 @@
 using Claims.Api.Data;
 using Claims.Api.Domain;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Claims.Api.Events;
 
 public class ClaimEventHandler(ClaimsDbContext db, TimeProvider clock)
 {
-    public async Task HandleAsync(ClaimEvent claimEvent)
+    public async Task<bool> HandleAsync(ClaimEvent claimEvent)
     {
+        if (await db.ProcessedEvents.AnyAsync(p => p.EventId == claimEvent.EventId))
+        {
+            return false;
+        }
+
         var message = MessageFor(claimEvent);
-        var createdAt = clock.GetUtcNow();
+        var now = clock.GetUtcNow();
 
         foreach (var userId in await RecipientsAsync(claimEvent))
         {
@@ -19,11 +25,21 @@ public class ClaimEventHandler(ClaimsDbContext db, TimeProvider clock)
                 UserId = userId,
                 ClaimId = claimEvent.ClaimId,
                 Message = message,
-                CreatedAt = createdAt
+                CreatedAt = now
             });
         }
 
-        await db.SaveChangesAsync();
+        db.ProcessedEvents.Add(new ProcessedEvent { EventId = claimEvent.EventId, ProcessedAt = now });
+
+        try
+        {
+            await db.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return false;
+        }
     }
 
     public static string MessageFor(ClaimEvent claimEvent) => claimEvent.Type switch

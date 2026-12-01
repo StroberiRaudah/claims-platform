@@ -61,6 +61,46 @@ public class ClaimEventHandlerTests(PostgresFixture fixture) : IClassFixture<Pos
         Assert.Contains(expectedText, notification.Message);
     }
 
+    [Fact]
+    public async Task Same_event_delivered_twice_creates_one_notification()
+    {
+        var submitted = await SubmitClaimAsync();
+        var settled = submitted with { EventId = Guid.NewGuid(), Type = ClaimEventType.ClaimSettled, OfficerId = fixture.OfficerId };
+
+        var firstDelivery = await HandleAsync(settled);
+        var secondDelivery = await HandleAsync(settled);
+
+        Assert.True(firstDelivery);
+        Assert.False(secondDelivery);
+        Assert.Single(await NotificationsForClaimAsync(submitted.ClaimId));
+        await using var db = fixture.CreateContext();
+        Assert.True(await db.ProcessedEvents.AnyAsync(p => p.EventId == settled.EventId));
+    }
+
+    [Fact]
+    public async Task Same_event_handled_at_the_same_time_creates_one_set_of_notifications()
+    {
+        var submitted = await SubmitClaimAsync();
+
+        var deliveries = await Task.WhenAll(HandleAsync(submitted), HandleAsync(submitted), HandleAsync(submitted));
+
+        Assert.Equal(1, deliveries.Count(handled => handled));
+        Assert.Equal(2, (await NotificationsForClaimAsync(submitted.ClaimId)).Count);
+    }
+
+    [Fact]
+    public async Task Different_events_for_the_same_claim_are_both_handled()
+    {
+        var submitted = await SubmitClaimAsync();
+        var assigned = submitted with { EventId = Guid.NewGuid(), Type = ClaimEventType.ClaimAssigned, OfficerId = fixture.OfficerId };
+        var settled = submitted with { EventId = Guid.NewGuid(), Type = ClaimEventType.ClaimSettled, OfficerId = fixture.OfficerId };
+
+        Assert.True(await HandleAsync(assigned));
+        Assert.True(await HandleAsync(settled));
+
+        Assert.Equal(2, (await NotificationsForClaimAsync(submitted.ClaimId)).Count);
+    }
+
     private async Task<ClaimEvent> SubmitClaimAsync()
     {
         var publisher = new FakeEventPublisher();
@@ -76,10 +116,10 @@ public class ClaimEventHandlerTests(PostgresFixture fixture) : IClassFixture<Pos
         return Assert.Single(publisher.Published);
     }
 
-    private async Task HandleAsync(ClaimEvent claimEvent)
+    private async Task<bool> HandleAsync(ClaimEvent claimEvent)
     {
         await using var db = fixture.CreateContext();
-        await new ClaimEventHandler(db, TimeProvider.System).HandleAsync(claimEvent);
+        return await new ClaimEventHandler(db, TimeProvider.System).HandleAsync(claimEvent);
     }
 
     private async Task<List<Domain.Notification>> NotificationsForClaimAsync(Guid claimId)

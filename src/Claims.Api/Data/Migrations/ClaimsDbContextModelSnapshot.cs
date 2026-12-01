@@ -266,6 +266,20 @@ namespace Claims.Api.Data.Migrations
                     b.ToTable("Policies");
                 });
 
+            modelBuilder.Entity("Claims.Api.Domain.ProcessedEvent", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("EventId");
+
+                    b.ToTable("ProcessedEvents");
+                });
+
             modelBuilder.Entity("Claims.Api.Domain.User", b =>
                 {
                     b.Property<Guid>("Id")

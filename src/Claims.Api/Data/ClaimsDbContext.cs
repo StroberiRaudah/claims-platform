@@ -11,6 +11,7 @@ public class ClaimsDbContext(DbContextOptions<ClaimsDbContext> options) : DbCont
     public DbSet<InfoRequest> InfoRequests => Set<InfoRequest>();
     public DbSet<ClaimStatusChange> ClaimStatusChanges => Set<ClaimStatusChange>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<ProcessedEvent> ProcessedEvents => Set<ProcessedEvent>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -76,5 +77,7 @@ public class ClaimsDbContext(DbContextOptions<ClaimsDbContext> options) : DbCont
             notification.HasOne(n => n.Claim).WithMany().HasForeignKey(n => n.ClaimId).OnDelete(DeleteBehavior.Cascade);
             notification.HasIndex(n => new { n.UserId, n.CreatedAt });
         });
+
+        modelBuilder.Entity<ProcessedEvent>(processed => processed.HasKey(p => p.EventId));
     }
 }
