@@ -2,6 +2,8 @@ using System.Text.Json.Serialization;
 using Claims.Api.Auth;
 using Claims.Api.Data;
 using Claims.Api.Domain;
+using Claims.Api.Errors;
+using Claims.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -44,6 +46,9 @@ builder.Services.AddAuthorization();
 builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy => policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
 
+builder.Services.AddScoped<ClaimService>();
+
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
