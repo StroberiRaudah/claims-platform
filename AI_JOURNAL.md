@@ -125,3 +125,9 @@ the test setup is ready for B7.
 **Accepted:** pending my review
 **AI suggested:** Angular 22 (standalone components, zoneless, signals, Vitest) in web/. Design tokens in styles.scss: navy #0b1f3a, white cards on #f4f5f7, soft shadow, 16px radius, pill buttons, and colours reserved for statuses. The Inter font is installed from npm (@fontsource-variable/inter) instead of Google Fonts, so the app makes no external calls. A sticky, slightly translucent top bar with a plain "Claims" wordmark (no company name). API base URL in one file (api-url.ts).
 **Tests:** ng test: 1 passed (the shell renders). ng build succeeds. dotnet test not re-run: no backend change since K4 (102 passed).
+
+## 02:24 · A2 Login + auth
+**Asked:** (Same run as K1.)
+**Accepted:** pending my review
+**AI suggested:** AuthService keeps the session (token, expiry, user) in a signal and in localStorage, so a page refresh keeps you signed in. An expired token is ignored on load. Trade-off: localStorage can be read by injected scripts (XSS); an httpOnly cookie is safer but needs CSRF handling, which is left out for time. A functional HTTP interceptor adds `Authorization: Bearer` only to calls to our API (never to other sites). On a 401 it signs out and goes to /login. roleGuard('Claimant' | 'Officer') sends signed-out visitors to /login and the wrong role to their own home: claimants → /claims, officers → /queue. The login page shows the API's own message (e.g. "Invalid email or password.", or the 429 rate-limit message). The top bar shows role-based navigation, the user's name and Sign out. The Claims and Queue pages are placeholders, filled in A3 and A5.
+**Tests:** guards.spec.ts (5): officer allowed, claimant allowed, claimant sent to /claims, officer sent to /queue, signed out sent to /login. ng test: 6 passed. ng build succeeds.

@@ -1,6 +1,21 @@
 <header class="topbar">
   <div class="topbar-inner">
     <span class="wordmark">Claims</span>
+    @if (auth.user(); as user) {
+      <nav>
+        @if (user.role === 'Claimant') {
+          <a routerLink="/claims/new" routerLinkActive="active">Report a claim</a>
+          <a routerLink="/claims" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">My claims</a>
+        } @else {
+          <a routerLink="/queue" routerLinkActive="active">Queue</a>
+          <a routerLink="/dashboard" routerLinkActive="active">Dashboard</a>
+        }
+      </nav>
+      <div class="account">
+        <span class="muted">{{ user.fullName }}</span>
+        <button class="btn sign-out" type="button" (click)="signOut()">Sign out</button>
+      </div>
+    }
   </div>
 </header>
 
