@@ -22,6 +22,7 @@ public class Claim
     public DateTimeOffset SubmittedAt { get; set; }
     public DateTimeOffset? DecidedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+    public uint Version { get; set; }
     public List<InfoRequest> InfoRequests { get; set; } = [];
     public List<ClaimStatusChange> StatusChanges { get; set; } = [];
 }

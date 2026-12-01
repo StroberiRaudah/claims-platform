@@ -1,23 +1,51 @@
 # AI Working Journal
 
-Start:11:00pm 1 dec
-Breaks:-
-End:01:00am 2 dec
-Total:2hrs
+Start: 1 Dec 2026, 11:00pm
+Breaks:
+End:
+Total:
 
-Before starting: read the brief, discussed the domain and requirements with AI, installed tools and pulled Docker images.
+Before starting: read the brief, discussed the domain with AI, and planned the
+build steps and prompts with AI (plan kept outside the repo). Installed tools
+and pulled Docker images. A first AI chat (10:42pm) was discarded because it
+skipped the design step; its code was deleted and I restarted at 11:00pm.
 
-<!-- Copy this block for each step:
+Process: I used a second AI chat as a reviewer to check each step's output
+before committing. Some of my challenges came from that review.
 
-## HH:MM · Step
-**Asked:**
-**Accepted:**
-**Challenged:**
-**Overrode:**
+Note: entries for P and B1 were written later, during B3; times match the commits.
 
--->
+## 23:10 · P Plan
+**Asked:** AI to write DESIGN.md covering the brief's 7 questions with Mermaid
+diagrams, and to give me options where there was a real choice.
+**AI suggested:** one API with in-process Kafka consumer; exposure =
+min(estimate, coverage limit) by currency; plain User table; polling; no manager role.
+**Challenged:** Asked what a reserve is and why it was not used for exposure.
+AI admitted its default was a time cut and weaker on domain understanding,
+because it trusts the claimant's own estimate.
+**Accepted:** D1, D3–D6 (option A) and both status rules: they fit the scope
+and time limit, and I can explain each one.
+**Overrode:** Rejected AI's original exposure default (A). After my question,
+AI proposed C and I chose it: reserve starts at min(estimate, limit), the
+officer adjusts it, exposure = open reserves by currency. Excess left out.
+
+## 23:18 · B1 Empty projects
+**Asked:** AI to create the solution, test project, Postgres compose, Swagger
+and GET /health.
+**AI suggested:** Swashbuckle for Swagger UI; pinned packages to 10.x after the
+11.x versions failed to restore on .NET 10; a /health integration test now so
+the test setup is ready for B7.
+**Accepted:** All of it, after running the check myself: 1 test passes,
+/health returns Healthy, Swagger opens.
 
 ## 23:24 · B2 Model
 **Asked:** AI to create the enums and entities from DESIGN.md and explain each entity in one line and how they relate. Also told AI to append each step's journal entry to this file, keeping my actions separate from its reasoning.
-**Accepted:** <fill in after review>
+**Accepted:** All of it; build passes with 0 errors.
 **AI suggested:** Leave Notification and ProcessedEvent until K3, as in my plan. Use Guid ids so claim URLs can't be guessed, decimal for money, DateOnly for incident and policy dates, and a nullable AssignedOfficerId because a new claim has no officer. Keep business rules out of the entities so they all live in ClaimService (B6). Name the enum InsuranceType so Policy.Type and Claim.Type share it. Flagged that `Claim` clashes with `System.Security.Claims.Claim`, to handle in B4.
+
+## 23:31 · B3 Database
+**Asked:** Nothing new. After I said B2 was done, AI moved on to B3 from my plan: DbContext, seed demo users and policies, and the first migration.
+**Accepted:** All of it after checking: tables and 4 demo users created, xmin in the migration, 1 test passes.
+**Challenged:** (23:33) Before committing, I asked what stops two officers from both assigning the same claim at the same moment. AI's B3 had no protection, only a plan to check "unassigned" in the service, which can still race. I had it add a concurrency token on Claim (Postgres xmin) and regenerate the migration.
+**AI suggested:** Set enums-as-strings and decimal(18,2) once in ConfigureConventions instead of on each property. Use Restrict on foreign keys to users and policies so deleting one can't wipe claims; only a claim's own InfoRequests and StatusChanges cascade. Add unique indexes on Email, PolicyNumber and ClaimNumber, plus indexes for the officer queue (Status, SubmittedAt) and workload (AssignedOfficerId, Status). Seed in code (DbSeeder) instead of EF HasData, because password hashes are salted and would change every migration. Make policy dates relative to the seed date so they never expire before review. Seed 2 claimants (for the "can't see other claims" test) and 2 officers (for team workload). Migrate and seed on startup.
+**Known gap:** the /health test now needs the local Postgres running, because startup migrates the DB. It moves to Testcontainers in B7.
