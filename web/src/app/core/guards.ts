@@ -16,6 +16,9 @@ export function roleGuard(role: UserRole): CanActivateFn {
   };
 }
 
+export const signedInGuard: CanActivateFn = () =>
+  inject(AuthService).user() ? true : inject(Router).createUrlTree(['/login']);
+
 export const homeGuard: CanActivateFn = () => {
   const user = inject(AuthService).user();
   return inject(Router).createUrlTree([user ? homeFor(user.role) : '/login']);

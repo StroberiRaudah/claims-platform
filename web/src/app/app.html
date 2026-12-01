@@ -12,6 +12,12 @@
         }
       </nav>
       <div class="account">
+        <a class="notifications-link" routerLink="/notifications" routerLinkActive="active">
+          Notifications
+          @if (notifications.unreadCount() > 0) {
+            <span class="unread" [attr.aria-label]="notifications.unreadCount() + ' unread'">{{ notifications.unreadCount() }}</span>
+          }
+        </a>
         <span class="muted">{{ user.fullName }}</span>
         <button class="btn sign-out" type="button" (click)="signOut()">Sign out</button>
       </div>
