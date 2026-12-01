@@ -149,3 +149,29 @@ the test setup is ready for B7.
 **Accepted:** pending my review
 **AI suggested:** The queue lists claims oldest first, with filters for status, type and "Assigned to me" that match the API's query parameters. Each row shows the claim number, claimant, type, age in days, reserve, handler and status. An "Assign to me" button appears on Submitted claims; if another officer got there first, the API's 409 message is shown and the list reloads. The review page reuses the claimant's facts, questions and timeline, with an actions panel: Assign, Save reserve, Request information, Settle (amount pre-filled with the reserve) and Reject (reason). Each action is only enabled when the backend's allowedActions includes it, so the screen can't offer an action the API would refuse. Rule errors (e.g. amount above the coverage limit) show the API's message.
 **Tests:** ng test: 12 passed (no new test in this step). ng build succeeds.
+
+## 02:30 · Stop building
+**Decided:** I stopped building after A5 to finish within the time cap, and moved straight to the README and this journal. Following the cut order in my plan, the Angular dashboard (A6) and serving Angular from nginx in compose (A7) were left out. The dashboard data is available through Swagger.
+
+## Closing summary
+
+**Main decisions**
+1. Backend first, as the brief asks: one service (modular monolith) with the Kafka consumer in the same process.
+2. REST for anything the user waits for (submit returns the claim number immediately; officer actions). Kafka for what happens after (notifications). Save to the database first, then publish.
+3. All status rules in one place (ClaimWorkflow + ClaimService). The API sends allowedActions, so Angular only shows what the backend allows.
+4. Exposure = sum of reserves on open claims, per currency. The reserve starts at min(estimate, coverage limit) and the officer adjusts it.
+5. Tests against a real PostgreSQL (Testcontainers) instead of an in-memory database, because the concurrency rule only exists in real Postgres.
+
+**Where I challenged or overrode the AI**
+- P: AI's exposure default trusted the claimant's own estimate. I questioned it and chose reserves (option C).
+- B3: AI's design had no protection against two officers assigning the same claim. I had it add a concurrency token (xmin), with a test.
+- B4: Login had no brute-force protection. I proposed 5 tries a minute per email + IP and chose that over the built-in per-IP limiter.
+- B6: I asked for all rule violations to be 409; AI made "not the assigned officer" 403. I kept 403 because it's a permission problem, not a status conflict.
+- Process: I discarded a first AI session that skipped the design step, and used a second AI chat to review each step before committing.
+
+**What I would build next with more time**
+1. The Angular dashboard screen (exposure per currency, workload per officer), then serve Angular from nginx in compose.
+2. A transactional outbox, so no event is lost if the app stops between saving and publishing; then retry and a dead-letter topic for failed events.
+3. Reserve change history and the excess (deductible) in the amount rules.
+4. Document and photo uploads on claims.
+5. Real-time updates (SignalR) instead of polling, and a CI pipeline that runs both test suites on every push.
