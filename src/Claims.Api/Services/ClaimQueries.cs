@@ -30,6 +30,33 @@ public class ClaimQueries(ClaimsDbContext db)
         return claims.Select(c => c.ToSummary(includeReserve: false)).ToList();
     }
 
+    public async Task<IReadOnlyList<ClaimSummaryResponse>> GetQueueAsync(ClaimQueueFilter filter, Guid officerId)
+    {
+        var query = db.Claims.AsNoTracking()
+            .Include(c => c.Policy)
+            .Include(c => c.Claimant)
+            .Include(c => c.AssignedOfficer)
+            .AsQueryable();
+
+        if (filter.Status is { } status)
+        {
+            query = query.Where(c => c.Status == status);
+        }
+
+        if (filter.Type is { } type)
+        {
+            query = query.Where(c => c.Type == type);
+        }
+
+        if (filter.AssignedToMe)
+        {
+            query = query.Where(c => c.AssignedOfficerId == officerId);
+        }
+
+        var claims = await query.OrderBy(c => c.SubmittedAt).ToListAsync();
+        return claims.Select(c => c.ToSummary(includeReserve: true)).ToList();
+    }
+
     public async Task<ClaimDetailResponse> GetDetailAsync(Guid claimId, Guid userId, UserRole role)
     {
         var claim = await db.Claims.AsNoTracking()
