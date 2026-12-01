@@ -1,0 +1,84 @@
+<div class="page">
+  <a class="muted small" routerLink="/queue">← Queue</a>
+
+  @if (claim(); as claim) {
+    <div class="page-header">
+      <h1>{{ claim.claimNumber }}</h1>
+      <app-status-badge [status]="claim.status" />
+    </div>
+
+    <div class="review-layout">
+      <div class="stack">
+        <div class="card">
+          <app-claim-facts [claim]="claim" />
+        </div>
+        <div class="card stack">
+          <h2>Questions</h2>
+          <app-info-requests [requests]="claim.infoRequests" />
+        </div>
+        <div class="card stack">
+          <h2>Timeline</h2>
+          <app-claim-timeline [timeline]="claim.timeline" />
+        </div>
+      </div>
+
+      <aside class="card stack actions">
+        <h2>Actions</h2>
+
+        @if (error()) {
+          <p class="error" role="alert">{{ error() }}</p>
+        }
+
+        @if (can('Assign')) {
+          <button class="btn btn-primary" type="button" [disabled]="busy()" (click)="assign()">Assign to me</button>
+        }
+
+        @if (claim.allowedActions.length === 0 && !can('Assign')) {
+          <p class="muted small">
+            @if (claim.status === 'Settled' || claim.status === 'Rejected') {
+              This claim is closed.
+            } @else {
+              Assigned to {{ claim.assignedOfficerName }}.
+            }
+          </p>
+        }
+
+        <fieldset class="stack" [disabled]="!can('SetReserve') || busy()">
+          <div class="field">
+            <label for="reserve">Reserve ({{ claim.policy.currency }})</label>
+            <input id="reserve" type="number" min="0.01" step="0.01" [formControl]="reserveAmount" />
+          </div>
+          <button class="btn" type="button" [disabled]="reserveAmount.invalid" (click)="saveReserve()">Save reserve</button>
+        </fieldset>
+
+        <fieldset class="stack" [disabled]="!can('RequestInfo') || busy()">
+          <div class="field">
+            <label for="question">Question for the claimant</label>
+            <textarea id="question" [formControl]="question" maxlength="1000"></textarea>
+          </div>
+          <button class="btn" type="button" [disabled]="question.invalid" (click)="requestInfo()">Request information</button>
+        </fieldset>
+
+        <fieldset class="stack" [disabled]="!can('Settle') || busy()">
+          <div class="field">
+            <label for="settle">Settlement amount ({{ claim.policy.currency }})</label>
+            <input id="settle" type="number" min="0.01" step="0.01" [formControl]="settleAmount" />
+          </div>
+          <button class="btn btn-primary" type="button" [disabled]="settleAmount.invalid" (click)="settle()">Settle</button>
+        </fieldset>
+
+        <fieldset class="stack" [disabled]="!can('Reject') || busy()">
+          <div class="field">
+            <label for="reason">Reason for rejection</label>
+            <textarea id="reason" [formControl]="rejectReason" maxlength="1000"></textarea>
+          </div>
+          <button class="btn btn-danger" type="button" [disabled]="rejectReason.invalid" (click)="reject()">Reject</button>
+        </fieldset>
+      </aside>
+    </div>
+  } @else if (error()) {
+    <p class="error">{{ error() }}</p>
+  } @else {
+    <p class="empty">Loading…</p>
+  }
+</div>

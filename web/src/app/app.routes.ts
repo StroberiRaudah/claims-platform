@@ -23,6 +23,11 @@ export const routes: Routes = [
     loadComponent: () => import('./claimant/my-claims.page').then((m) => m.MyClaimsPage),
   },
   {
+    path: 'queue/:id',
+    canActivate: [roleGuard('Officer')],
+    loadComponent: () => import('./officer/review.page').then((m) => m.ReviewPage),
+  },
+  {
     path: 'queue',
     canActivate: [roleGuard('Officer')],
     loadComponent: () => import('./officer/queue.page').then((m) => m.QueuePage),

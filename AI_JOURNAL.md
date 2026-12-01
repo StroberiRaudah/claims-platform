@@ -143,3 +143,9 @@ the test setup is ready for B7.
 **Accepted:** pending my review
 **AI suggested:** The claim detail page shows facts, questions and answers, and a status timeline. When the backend's allowedActions includes Respond, a highlighted card shows the officer's open question with a response form; after sending, the page shows the returned claim (status back to Under review). The frontend never decides the rules itself; it only reads allowedActions. Shared pieces (ClaimFacts, ClaimTimeline, InfoRequests) will be reused on the officer's review page. Notifications: the top bar shows an unread count, refreshed every 30 seconds while signed in (polling, as decided in DESIGN.md). The Notifications page lists them, links each one to its claim (claimants → /claims/:id, officers → /queue/:id) and marks them read on open.
 **Tests:** status.spec.ts (6): a label for each of the 5 statuses, and StatusBadge renders a dot plus the word (not colour alone). ng test: 12 passed. ng build succeeds.
+
+## 02:29 · A5 Officer: queue + review
+**Asked:** (Same run as K1.)
+**Accepted:** pending my review
+**AI suggested:** The queue lists claims oldest first, with filters for status, type and "Assigned to me" that match the API's query parameters. Each row shows the claim number, claimant, type, age in days, reserve, handler and status. An "Assign to me" button appears on Submitted claims; if another officer got there first, the API's 409 message is shown and the list reloads. The review page reuses the claimant's facts, questions and timeline, with an actions panel: Assign, Save reserve, Request information, Settle (amount pre-filled with the reserve) and Reject (reason). Each action is only enabled when the backend's allowedActions includes it, so the screen can't offer an action the API would refuse. Rule errors (e.g. amount above the coverage limit) show the API's message.
+**Tests:** ng test: 12 passed (no new test in this step). ng build succeeds.
