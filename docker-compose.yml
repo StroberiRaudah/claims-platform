@@ -53,6 +53,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Claims: "Host=db;Port=5432;Database=claims;Username=claims;Password=claims_dev_only;Gss Encryption Mode=Disable"
+      Kafka__BootstrapServers: "kafka:9092"
     ports:
       - "5080:8080"
     depends_on:

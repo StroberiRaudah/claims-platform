@@ -1,11 +1,12 @@
 using Claims.Api.Contracts;
 using Claims.Api.Data;
 using Claims.Api.Domain;
+using Claims.Api.Events;
 using Microsoft.EntityFrameworkCore;
 
 namespace Claims.Api.Services;
 
-public class ClaimService(ClaimsDbContext db, TimeProvider clock)
+public class ClaimService(ClaimsDbContext db, TimeProvider clock, IEventPublisher eventPublisher)
 {
     public async Task<Claim> SubmitAsync(Guid claimantId, SubmitClaimRequest request)
     {
@@ -46,6 +47,7 @@ public class ClaimService(ClaimsDbContext db, TimeProvider clock)
         db.Claims.Add(claim);
         RecordStatusChange(claim.Id, null, ClaimStatus.Submitted, claimantId, null, now);
         await db.SaveChangesAsync();
+        await PublishAsync(ClaimEventType.ClaimSubmitted, claim);
         return claim;
     }
 
@@ -57,6 +59,7 @@ public class ClaimService(ClaimsDbContext db, TimeProvider clock)
         claim.AssignedOfficerId = officerId;
         ChangeStatus(claim, ClaimStatus.UnderReview, officerId, null);
         await db.SaveChangesAsync();
+        await PublishAsync(ClaimEventType.ClaimAssigned, claim);
         return claim;
     }
 
@@ -77,6 +80,7 @@ public class ClaimService(ClaimsDbContext db, TimeProvider clock)
         });
         ChangeStatus(claim, ClaimStatus.InfoRequested, officerId, trimmedQuestion);
         await db.SaveChangesAsync();
+        await PublishAsync(ClaimEventType.InfoRequested, claim);
         return claim;
     }
 
@@ -99,6 +103,7 @@ public class ClaimService(ClaimsDbContext db, TimeProvider clock)
 
         ChangeStatus(claim, ClaimStatus.UnderReview, claimantId, null);
         await db.SaveChangesAsync();
+        await PublishAsync(ClaimEventType.InfoProvided, claim);
         return claim;
     }
 
@@ -126,6 +131,7 @@ public class ClaimService(ClaimsDbContext db, TimeProvider clock)
         claim.DecidedAt = clock.GetUtcNow();
         ChangeStatus(claim, ClaimStatus.Settled, officerId, $"Settled for {amount:N2} {claim.Policy.Currency}");
         await db.SaveChangesAsync();
+        await PublishAsync(ClaimEventType.ClaimSettled, claim);
         return claim;
     }
 
@@ -139,8 +145,19 @@ public class ClaimService(ClaimsDbContext db, TimeProvider clock)
         claim.DecidedAt = clock.GetUtcNow();
         ChangeStatus(claim, ClaimStatus.Rejected, officerId, claim.RejectionReason);
         await db.SaveChangesAsync();
+        await PublishAsync(ClaimEventType.ClaimRejected, claim);
         return claim;
     }
+
+    private Task PublishAsync(ClaimEventType type, Claim claim) =>
+        eventPublisher.PublishAsync(new ClaimEvent(
+            Guid.NewGuid(),
+            type,
+            claim.Id,
+            claim.ClaimNumber,
+            claim.ClaimantId,
+            claim.AssignedOfficerId,
+            clock.GetUtcNow()));
 
     private async Task<Claim> LoadClaimAsync(Guid claimId) =>
         await db.Claims.Include(c => c.Policy).SingleOrDefaultAsync(c => c.Id == claimId)

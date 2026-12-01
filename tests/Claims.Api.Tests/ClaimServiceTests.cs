@@ -1,5 +1,6 @@
 using Claims.Api.Contracts;
 using Claims.Api.Domain;
+using Claims.Api.Events;
 using Claims.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,6 +9,61 @@ namespace Claims.Api.Tests;
 public class ClaimServiceTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
 {
     private const decimal MotorCoverageLimit = 60000m;
+
+    private readonly FakeEventPublisher publisher = new();
+
+    [Fact]
+    public async Task Each_action_publishes_its_event_after_saving()
+    {
+        var claimId = await SubmitAsync(5000m);
+        await Run(s => s.AssignToMeAsync(claimId, fixture.OfficerId));
+        await Run(s => s.RequestInfoAsync(claimId, fixture.OfficerId, "Please send photos of the damage."));
+        await Run(s => s.RespondAsync(claimId, fixture.ClaimantId, "Photos sent by email."));
+        await Run(s => s.SetReserveAsync(claimId, fixture.OfficerId, 4500m));
+        await Run(s => s.SettleAsync(claimId, fixture.OfficerId, 4500m));
+
+        Assert.Equal(
+            [ClaimEventType.ClaimSubmitted, ClaimEventType.ClaimAssigned, ClaimEventType.InfoRequested, ClaimEventType.InfoProvided, ClaimEventType.ClaimSettled],
+            publisher.Published.Select(e => e.Type));
+        Assert.All(publisher.Published, e => Assert.Equal(claimId, e.ClaimId));
+        Assert.All(publisher.Published, e => Assert.Equal(fixture.ClaimantId, e.ClaimantId));
+        Assert.Null(publisher.Published[0].OfficerId);
+        Assert.All(publisher.Published.Skip(1), e => Assert.Equal(fixture.OfficerId, e.OfficerId));
+        Assert.Equal(publisher.Published.Count, publisher.Published.Select(e => e.EventId).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task Reject_publishes_claim_rejected()
+    {
+        var claimId = await AssignedClaimAsync();
+
+        await Run(s => s.RejectAsync(claimId, fixture.OfficerId, "Not covered by the policy."));
+
+        Assert.Equal(ClaimEventType.ClaimRejected, publisher.Published[^1].Type);
+    }
+
+    [Fact]
+    public async Task Blocked_action_publishes_nothing()
+    {
+        var claimId = await SubmitAsync(5000m);
+        var publishedBefore = publisher.Published.Count;
+
+        await Assert.ThrowsAsync<ClaimRuleViolationException>(() =>
+            Run(s => s.SettleAsync(claimId, fixture.OfficerId, 1000m)));
+
+        Assert.Equal(publishedBefore, publisher.Published.Count);
+    }
+
+    [Fact]
+    public void Event_survives_a_json_round_trip()
+    {
+        var original = new ClaimEvent(Guid.NewGuid(), ClaimEventType.InfoRequested, Guid.NewGuid(), "CLM-20261202-ABC123", Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow);
+
+        var json = original.ToJson();
+
+        Assert.Contains("\"type\":\"InfoRequested\"", json);
+        Assert.Equal(original, ClaimEvent.FromJson(json));
+    }
 
     [Fact]
     public async Task Submit_creates_a_submitted_claim_with_reserve_capped_at_coverage_limit()
@@ -216,10 +272,10 @@ public class ClaimServiceTests(PostgresFixture fixture) : IClassFixture<Postgres
         await firstOfficerDb.Claims.SingleAsync(c => c.Id == claimId);
         await secondOfficerDb.Claims.SingleAsync(c => c.Id == claimId);
 
-        await new ClaimService(firstOfficerDb, TimeProvider.System).AssignToMeAsync(claimId, fixture.OfficerId);
+        await new ClaimService(firstOfficerDb, TimeProvider.System, publisher).AssignToMeAsync(claimId, fixture.OfficerId);
 
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
-            new ClaimService(secondOfficerDb, TimeProvider.System).AssignToMeAsync(claimId, fixture.OtherOfficerId));
+            new ClaimService(secondOfficerDb, TimeProvider.System, publisher).AssignToMeAsync(claimId, fixture.OtherOfficerId));
 
         var claim = await LoadAsync(claimId);
         Assert.Equal(fixture.OfficerId, claim.AssignedOfficerId);
@@ -248,7 +304,7 @@ public class ClaimServiceTests(PostgresFixture fixture) : IClassFixture<Postgres
     private async Task<Claim> Run(Func<ClaimService, Task<Claim>> action)
     {
         await using var db = fixture.CreateContext();
-        return await action(new ClaimService(db, TimeProvider.System));
+        return await action(new ClaimService(db, TimeProvider.System, publisher));
     }
 
     private async Task<Claim> LoadAsync(Guid claimId)

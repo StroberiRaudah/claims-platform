@@ -3,8 +3,12 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Claims.Api.Auth;
+using Claims.Api.Events;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Testcontainers.PostgreSql;
 
 namespace Claims.Api.Tests;
@@ -27,8 +31,18 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     Task IAsyncLifetime.DisposeAsync() => database.DisposeAsync().AsTask();
 
-    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+    public FakeEventPublisher Events { get; } = new();
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
         builder.UseSetting("ConnectionStrings:Claims", database.GetConnectionString());
+        builder.UseSetting("Kafka:ConsumerEnabled", "false");
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IEventPublisher>();
+            services.AddSingleton<IEventPublisher>(Events);
+        });
+    }
 
     public async Task<HttpClient> CreateClientForAsync(string email)
     {
