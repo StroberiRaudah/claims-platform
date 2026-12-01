@@ -1,9 +1,9 @@
 # AI Working Journal
 
-Start:
-Breaks:
-End:
-Total:
+Start:11:00pm 1 dec
+Breaks:-
+End:01:00am 2 dec
+Total:2hrs
 
 Before starting: read the brief, discussed the domain and requirements with AI, installed tools and pulled Docker images.
 
