@@ -1,9 +1,9 @@
 # AI Working Journal
 
 Start: 1 Dec 2026, 11:00pm
-Breaks:
-End:
-Total:
+Breaks: none
+End: 2 Dec 2026, 2:32am
+Total: 3h 32m
 
 Before starting: read the brief, discussed the domain with AI, and planned the
 build steps and prompts with AI (plan kept outside the repo). Installed tools
@@ -97,56 +97,56 @@ the test setup is ready for B7.
 
 ## 01:00 · K1 Kafka in compose
 **Asked:** AI to do K1–K4 and A1–A7 one after another: build, run all tests (dotnet test, and ng test once Angular exists), commit with my plan's messages, append the journal, don't push, and stop only if a test fails or a real decision is needed. Angular design: Apple-like, Inter, navy #0B1F3A, white cards on light grey, status as dot + word, no slogans or branding; claimants land on Report a claim / My claims, officers on the queue.
-**Accepted:** pending my review
+**Accepted:** All of it after review: tests pass, and the full stack was checked in the browser (claimant → officer flow, notifications).
 **AI suggested:** A single Kafka 4.3.1 node in KRaft mode (no Zookeeper), pinned to a version instead of `latest`. Two listeners: kafka:9092 for containers, localhost:9094 for the API when run with `dotnet run`. Auto topic creation is off. A one-shot `kafka-init` container creates `claims.events` (3 partitions) with `--if-not-exists`, so it's safe to run again. The api waits until kafka-init finishes. Three partitions because events are keyed by ClaimId: events for one claim stay in order, and different claims can be processed in parallel.
 **Tests:** 88 pass (no code change). Manual check: `kafka-topics.sh --list` shows claims.events with 3 partitions; re-running kafka-init exits 0.
 
 ## 01:04 · K2 Producer
 **Asked:** (Same run as K1.)
-**Accepted:** pending my review
+**Accepted:** All of it after review: tests pass, and the full stack was checked in the browser (claimant → officer flow, notifications).
 **AI suggested:** IEventPublisher with a KafkaEventPublisher (Confluent.Kafka). ClaimService publishes ClaimSubmitted, ClaimAssigned, InfoRequested, InfoProvided, ClaimSettled or ClaimRejected after SaveChanges; setting the reserve publishes nothing, because nobody needs to be told. Each event has EventId, Type, ClaimId, ClaimNumber, ClaimantId, OfficerId and OccurredAt, as JSON with the ClaimId as the message key, so one claim's events stay in order. Save first, then publish: the database is the truth, and we never announce something that didn't save. What can go wrong: the app crashes, or Kafka is down, between the save and the publish, and the event is lost. The publisher logs the error and doesn't fail the request (the claim is saved). A transactional outbox would fix this: write the event to an Outbox table in the same transaction, and a background job publishes it. That's left out for time and documented. Producer settings: acks=all, idempotence on, and a 5-second timeout so a Kafka outage doesn't hang requests. API tests replace the Kafka publisher with a fake, so tests don't need Kafka.
 **Tests:** 4 new (each action publishes the right event, with claim, claimant and officer ids and unique EventIds; reject publishes ClaimRejected; a blocked action publishes nothing; an event survives a JSON round trip). 92 tests pass. Manual check: submitted and assigned a claim against the real API; kafka-console-consumer showed ClaimSubmitted and ClaimAssigned with the ClaimId as key.
 **Watch events:** `docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic claims.events --from-beginning --property print.key=true`
 
 ## 01:07 · K3 Consumer
 **Asked:** (Same run as K1.)
-**Accepted:** pending my review
+**Accepted:** All of it after review: tests pass, and the full stack was checked in the browser (claimant → officer flow, notifications).
 **AI suggested:** A BackgroundService (ClaimEventsConsumer) reads claims.events and passes each event to ClaimEventHandler. The handler is a separate class, so it's tested without Kafka. Recipients: ClaimSubmitted → every officer; InfoProvided → the assigned officer; Assigned, InfoRequested, Settled and Rejected → the claimant. A Notification table (new migration AddNotifications) is cascade-deleted with its claim. The consumer commits the offset only after handling the event. If handling fails, it logs and moves on (no retry or dead-letter topic, for time). GET /api/notifications/mine returns the latest 50, and POST /api/notifications/mine/read marks them read; I added it so Angular can show an unread count (also in DESIGN.md). The consumer can be switched off with Kafka:ConsumerEnabled. API tests switch it off and use an in-process publisher that calls the same handler, so notifications are tested end to end without Kafka.
 **Tests:** ClaimEventHandlerTests (6, real Postgres): submitted notifies both officers; info requested, assigned, settled and rejected notify the claimant; info provided notifies the assigned officer. NotificationEndpointsTests (1): an officer sees the new-claim notification and marks it read; the claimant doesn't get it. 99 tests pass. Manual check against real Kafka: submitted a claim, and the officer's notification appeared within 1 second.
 
 ## 02:15 · K4 Safe to repeat
 **Asked:** (Same run as K1.)
-**Accepted:** pending my review
+**Accepted:** All of it after review: tests pass, and the full stack was checked in the browser (claimant → officer flow, notifications).
 **AI suggested:** Kafka guarantees "at least once" delivery: after a crash or rebalance, an event can come again. The handler now records each EventId in a ProcessedEvents table (EventId is the primary key, new migration AddProcessedEvents). It skips an event it has already seen. The notifications and the ProcessedEvent row are saved in one SaveChanges, so both happen or neither. If two copies arrive at the same moment, the primary key rejects the second insert and the handler treats it as already done. Same idea as ClientId in SafeShift.
 **Tests:** 3 new handler tests (real Postgres): the same event twice gives 1 notification and the second call returns "skipped"; three copies handled at the same time give one set of notifications; two different events for one claim are both handled. 102 tests pass.
 
 ## 02:22 · A1 Angular app + design
 **Asked:** (Same run as K1.)
-**Accepted:** pending my review
+**Accepted:** All of it after review: tests pass, and the full stack was checked in the browser (claimant → officer flow, notifications).
 **AI suggested:** Angular 22 (standalone components, zoneless, signals, Vitest) in web/. Design tokens in styles.scss: navy #0b1f3a, white cards on #f4f5f7, soft shadow, 16px radius, pill buttons, and colours reserved for statuses. The Inter font is installed from npm (@fontsource-variable/inter) instead of Google Fonts, so the app makes no external calls. A sticky, slightly translucent top bar with a plain "Claims" wordmark (no company name). API base URL in one file (api-url.ts).
 **Tests:** ng test: 1 passed (the shell renders). ng build succeeds. dotnet test not re-run: no backend change since K4 (102 passed).
 
 ## 02:24 · A2 Login + auth
 **Asked:** (Same run as K1.)
-**Accepted:** pending my review
+**Accepted:** All of it after review: tests pass, and the full stack was checked in the browser (claimant → officer flow, notifications).
 **AI suggested:** AuthService keeps the session (token, expiry, user) in a signal and in localStorage, so a page refresh keeps you signed in. An expired token is ignored on load. Trade-off: localStorage can be read by injected scripts (XSS); an httpOnly cookie is safer but needs CSRF handling, which is left out for time. A functional HTTP interceptor adds `Authorization: Bearer` only to calls to our API (never to other sites). On a 401 it signs out and goes to /login. roleGuard('Claimant' | 'Officer') sends signed-out visitors to /login and the wrong role to their own home: claimants → /claims, officers → /queue. The login page shows the API's own message (e.g. "Invalid email or password.", or the 429 rate-limit message). The top bar shows role-based navigation, the user's name and Sign out. The Claims and Queue pages are placeholders, filled in A3 and A5.
 **Tests:** guards.spec.ts (5): officer allowed, claimant allowed, claimant sent to /claims, officer sent to /queue, signed out sent to /login. ng test: 6 passed. ng build succeeds.
 
 ## 02:26 · A3 Claimant: report + list
 **Asked:** (Same run as K1.)
-**Accepted:** pending my review
+**Accepted:** All of it after review: tests pass, and the full stack was checked in the browser (claimant → officer flow, notifications).
 **AI suggested:** models.ts mirrors the backend DTOs as TypeScript interfaces (the backend owns the contract). ClaimsApi is the one place that knows the URLs. "My claims" is a table with claim number, policy, type, incident date, estimate and status; clicking a row opens the claim. Both pages offer "Report a claim". The report form has: policy (only the claimant's own, from /policies/mine), incident date (can't be after today), location, what happened, and estimated amount, labelled with the selected policy's currency. There's no "type" field, because the type comes from the policy. After submitting, the page shows the claim number and status with "View claim" and "My claims" buttons. API errors are shown as one readable line (problemMessage turns 400 field errors or 409 titles into text). Status is shown as a coloured dot plus a word (StatusBadge), never colour alone.
 **Tests:** ng test: 6 passed (no new test in this step). ng build succeeds. Browser flow checked at the end of the run.
 
 ## 02:27 · A4 Claimant: detail
 **Asked:** (Same run as K1.)
-**Accepted:** pending my review
+**Accepted:** All of it after review: tests pass, and the full stack was checked in the browser (claimant → officer flow, notifications).
 **AI suggested:** The claim detail page shows facts, questions and answers, and a status timeline. When the backend's allowedActions includes Respond, a highlighted card shows the officer's open question with a response form; after sending, the page shows the returned claim (status back to Under review). The frontend never decides the rules itself; it only reads allowedActions. Shared pieces (ClaimFacts, ClaimTimeline, InfoRequests) will be reused on the officer's review page. Notifications: the top bar shows an unread count, refreshed every 30 seconds while signed in (polling, as decided in DESIGN.md). The Notifications page lists them, links each one to its claim (claimants → /claims/:id, officers → /queue/:id) and marks them read on open.
 **Tests:** status.spec.ts (6): a label for each of the 5 statuses, and StatusBadge renders a dot plus the word (not colour alone). ng test: 12 passed. ng build succeeds.
 
 ## 02:29 · A5 Officer: queue + review
 **Asked:** (Same run as K1.)
-**Accepted:** pending my review
+**Accepted:** All of it after review: tests pass, and the full stack was checked in the browser (claimant → officer flow, notifications).
 **AI suggested:** The queue lists claims oldest first, with filters for status, type and "Assigned to me" that match the API's query parameters. Each row shows the claim number, claimant, type, age in days, reserve, handler and status. An "Assign to me" button appears on Submitted claims; if another officer got there first, the API's 409 message is shown and the list reloads. The review page reuses the claimant's facts, questions and timeline, with an actions panel: Assign, Save reserve, Request information, Settle (amount pre-filled with the reserve) and Reject (reason). Each action is only enabled when the backend's allowedActions includes it, so the screen can't offer an action the API would refuse. Rule errors (e.g. amount above the coverage limit) show the API's message.
 **Tests:** ng test: 12 passed (no new test in this step). ng build succeeds.
 
