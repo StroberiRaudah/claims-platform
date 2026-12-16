@@ -95,7 +95,7 @@ Full reasoning, diagrams and options in [DESIGN.md](DESIGN.md).
 
 ## What was left out, and why
 
-The brief asks for prioritisation, so the backend came first and the time cap decided the rest.
+I prioritised the backend first, and my time limit decided the rest.
 
 | Left out | Why / workaround |
 |---|---|

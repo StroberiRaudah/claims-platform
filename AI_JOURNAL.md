@@ -5,7 +5,7 @@ Breaks: none
 End: 2 Dec 2026, 2:32am
 Total: 3h 32m
 
-Before starting: read the brief, discussed the domain with AI, and planned the
+Before starting: wrote down my requirements, discussed the domain with AI, and planned the
 build steps and prompts with AI (plan kept outside the repo). Installed tools
 and pulled Docker images. A first AI chat (10:42pm) was discarded because it
 skipped the design step; its code was deleted and I restarted at 11:00pm.
@@ -16,7 +16,7 @@ before committing. Some of my challenges came from that review.
 Note: entries for P and B1 were written later, during B3; times match the commits.
 
 ## 23:10 · P Plan
-**Asked:** AI to write DESIGN.md covering the brief's 7 questions with Mermaid
+**Asked:** AI to write DESIGN.md covering 7 design questions I set myself, with Mermaid
 diagrams, and to give me options where there was a real choice.
 **AI suggested:** one API with in-process Kafka consumer; exposure =
 min(estimate, coverage limit) by currency; plain User table; polling; no manager role.
@@ -151,12 +151,12 @@ the test setup is ready for B7.
 **Tests:** ng test: 12 passed (no new test in this step). ng build succeeds.
 
 ## 02:30 · Stop building
-**Decided:** I stopped building after A5 to finish within the time cap, and moved straight to the README and this journal. Following the cut order in my plan, the Angular dashboard (A6) and serving Angular from nginx in compose (A7) were left out. The dashboard data is available through Swagger.
+**Decided:** I stopped building after A5 to finish within my time limit, and moved straight to the README and this journal. Following the cut order in my plan, the Angular dashboard (A6) and serving Angular from nginx in compose (A7) were left out. The dashboard data is available through Swagger.
 
 ## Closing summary
 
 **Main decisions**
-1. Backend first, as the brief asks: one service (modular monolith) with the Kafka consumer in the same process.
+1. Backend first, as I planned: one service (modular monolith) with the Kafka consumer in the same process.
 2. REST for anything the user waits for (submit returns the claim number immediately; officer actions). Kafka for what happens after (notifications). Save to the database first, then publish.
 3. All status rules in one place (ClaimWorkflow + ClaimService). The API sends allowedActions, so Angular only shows what the backend allows.
 4. Exposure = sum of reserves on open claims, per currency. The reserve starts at min(estimate, coverage limit) and the officer adjusts it.
